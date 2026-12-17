@@ -1,0 +1,180 @@
+
+from database import db
+from core.security import hash_password
+
+
+class StudentService:
+
+    # -----------------------------
+    # Add Student
+    # -----------------------------
+    def add_student(
+        self,
+        enrollment_no,
+        full_name,
+        email,
+        phone,
+        password,
+        department,
+        semester,
+        section,
+        residence_type,
+        college_id,
+        mess_id,
+        photo_path
+    ):
+
+        existing = db.fetchone(
+            "SELECT id FROM users WHERE enrollment_no = ?",
+            (enrollment_no,)
+        )
+
+        if existing:
+            return False, "Enrollment Number already exists."
+
+        existing = db.fetchone(
+            "SELECT id FROM users WHERE email = ?",
+            (email,)
+        )
+
+        if existing:
+            return False, "Email already exists."
+
+        password_hash = hash_password(password)
+
+        db.execute(
+            """
+            INSERT INTO users
+            (
+                enrollment_no, full_name, email, phone,
+                password_hash, role, department, semester,
+                section, residence_type, college_id, mess_id, photo
+            )
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """,
+            (
+                enrollment_no, full_name, email, phone,
+                password_hash, "Student", department, semester,
+                section, residence_type, college_id, mess_id,
+                photo_path
+            )
+        )
+
+        return True, "Student added successfully."
+
+    # -----------------------------
+    # Get All Students
+    # -----------------------------
+    def get_all_students(self):
+
+        return db.fetchall(
+            """
+            SELECT
+                id, enrollment_no, full_name, department,
+                semester, section, residence_type, email,
+                phone, photo, is_active
+            FROM users
+            WHERE role = 'Student'
+            ORDER BY enrollment_no
+            """
+        )
+
+    # -----------------------------
+    # Update Student
+    # -----------------------------
+    def update_student(
+        self,
+        student_id,
+        full_name,
+        email,
+        phone,
+        department,
+        semester,
+        section,
+        residence_type
+    ):
+
+        existing = db.fetchone(
+            """
+            SELECT id FROM users
+            WHERE email = ? AND id != ?
+            """,
+            (email, student_id)
+        )
+
+        if existing:
+            return False, "Email already belongs to another user."
+
+        try:
+            db.execute(
+                """
+                UPDATE users
+                SET
+                    full_name = ?,
+                    email = ?,
+                    phone = ?,
+                    department = ?,
+                    semester = ?,
+                    section = ?,
+                    residence_type = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND role = 'Student'
+                """,
+                (
+                    full_name,
+                    email,
+                    phone,
+                    department,
+                    semester,
+                    section,
+                    residence_type,
+                    student_id
+                )
+            )
+
+            return True, "Student details updated successfully."
+
+        except Exception as error:
+            print("Student update error:", error)
+            return False, "Unable to update student details."
+
+
+    # -----------------------------
+    # Change Student Account Status
+    # -----------------------------
+    def set_student_status(self, student_id, is_active):
+
+        if is_active not in (0, 1):
+            return False, "Invalid account status."
+
+        student = db.fetchone(
+            """
+            SELECT id FROM users
+            WHERE id = ? AND role = 'Student'
+            """,
+            (student_id,)
+        )
+
+        if not student:
+            return False, "Student not found."
+
+        try:
+            db.execute(
+                """
+                UPDATE users
+                SET is_active = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND role = 'Student'
+                """,
+                (is_active, student_id)
+            )
+
+            return True, "Student account status updated."
+
+        except Exception as error:
+            print("Student status error:", error)
+            return False, "Unable to update student status."
+
+
+
+student_service = StudentService()

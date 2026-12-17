@@ -1,3 +1,4 @@
+
 import streamlit as st
 
 
@@ -9,18 +10,21 @@ def show_quick_actions():
     col1, col2 = st.columns(2)
 
     with col1:
+
         if st.button("➕ Add Student", use_container_width=True):
-            st.info("Student Module will be added in Phase 3.")
+            st.session_state["show_student_form"] = True
 
         if st.button("➕ Add Coordinator", use_container_width=True):
-            st.info("Coordinator Module will be added in Phase 3.")
+            st.info("Coordinator Module will be added in a later phase.")
 
     with col2:
+
         if st.button("👨‍💼 Add Manager", use_container_width=True):
-            st.info("Manager Module will be added in Phase 3.")
+            st.info("Manager Module will be added in a later phase.")
 
         if st.button("📊 View Reports", use_container_width=True):
-            st.info("Reports Module will be added in Phase 6.")
+            st.info("Reports Module will be added in a later phase.")
+
 
 def show_recent_activity():
 

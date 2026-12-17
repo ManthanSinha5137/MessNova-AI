@@ -3,6 +3,8 @@ from core.security import hash_password, verify_password
 from datetime import datetime, timedelta
 from services.session_service import session
 from services.remember_me_service import remember_me
+import secrets
+import string
 
 
 class AuthService:
@@ -176,7 +178,57 @@ class AuthService:
         return False, f"Incorrect password. Attempts left: {5 - failed_attempts}"
 
     # -------------------------
-    # Create Default Super Admin
+    # Reset Student Password
+    # -------------------------
+
+    def reset_student_password(self, student_id):
+
+        student = db.fetchone(
+            """
+            SELECT id
+            FROM users
+            WHERE id = ? AND role = 'Student'
+            """,
+            (student_id,)
+        )
+
+        if not student:
+            return False, "Student not found."
+
+        characters = string.ascii_letters + string.digits + "!@#$%"
+
+        temporary_password = (
+            secrets.choice(string.ascii_uppercase)
+            + secrets.choice(string.ascii_lowercase)
+            + secrets.choice(string.digits)
+            + secrets.choice("!@#$%")
+            + ''.join(secrets.choice(characters) for _ in range(8))
+        )
+
+        hashed_password = hash_password(temporary_password)
+
+        try:
+            db.execute(
+                """
+                UPDATE users
+                SET password_hash = ?,
+                    must_change_password = 1,
+                    failed_attempts = 0,
+                    locked_until = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND role = 'Student'
+                """,
+                (hashed_password, student_id)
+            )
+
+            return True, temporary_password
+
+        except Exception as error:
+            print("Password reset error:", error)
+            return False, "Unable to reset password."
+
+   # -------------------------
+    # Check Default Super Admin
     # -------------------------
 
     def create_default_super_admin(self):
@@ -193,30 +245,10 @@ class AuthService:
         if admin:
             return
 
-        hashed = hash_password("REMOVED_DEFAULT_PASSWORD")
-
-        db.execute(
-            """
-            INSERT INTO users
-            (
-                full_name,
-                email,
-                phone,
-                password_hash,
-                role
-            )
-            VALUES (?,?,?,?,?)
-            """,
-            (
-                "Manthan Sinha",
-                "kanhaasinha9@gmail.com",
-                "",
-                hashed,
-                "Super Admin"
-            )
+        print(
+            "No Super Admin account found. "
+            "Secure admin setup is required."
         )
-
-        print("✅ Default Super Admin Created")
 
 
 auth = AuthService()

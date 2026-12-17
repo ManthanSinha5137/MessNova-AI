@@ -3,6 +3,7 @@ import streamlit as st
 from components.theme import load_theme
 from views.login_page import show_login
 
+from services.auth_service import auth
 from services.session_service import session
 from services.router_service import router
 
@@ -24,6 +25,11 @@ st.set_page_config(
 )
 
 load_theme()
+
+auth.create_default_super_admin()
+
+
+
 
 # ----------------------------------
 # Check Login

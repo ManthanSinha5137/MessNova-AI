@@ -1,18 +1,37 @@
+
 # Python cache
 __pycache__/
-*.pyc
+*.py[cod]
 
-# Database
+# Database and backups
 *.db
+*.sqlite
+*.sqlite3
+database/
+backups/
 
-# Remember me file
+# Authentication and session files
 remember_me.json
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Uploaded student photos and files
+assets/uploads/
+uploads/
+
+# Logs
+logs/
 
 # VS Code settings
 .vscode/
 
-# Uploaded files (optional)
-uploads/
+app_backup_sprint2.py.py
 
-# Log files
-logs/
+# Local backup and empty files
+app_backup_sprint2.py.py
+assets/logo/admin.png
+components/student_table.py
+tools/db_utility.py
