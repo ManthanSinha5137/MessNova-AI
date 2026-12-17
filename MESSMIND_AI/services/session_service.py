@@ -1,4 +1,4 @@
-from datetime import datetime
+
 from services.remember_me_service import remember_me
 
 
@@ -8,13 +8,12 @@ class SessionManager:
         self.current_user = None
 
     def create_session(self, user_data):
-
         self.current_user = {
             "id": user_data["id"],
             "name": user_data["name"],
             "email": user_data["email"],
             "role": user_data["role"],
-            "login_time": datetime.now()
+            "must_change_password": user_data.get("must_change_password", 0),
         }
 
     def get_session(self):
@@ -24,7 +23,6 @@ class SessionManager:
         return self.current_user is not None
 
     def logout(self, clear_remember=False):
-
         self.current_user = None
 
         if clear_remember:

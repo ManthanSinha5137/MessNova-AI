@@ -48,15 +48,16 @@ class StudentService:
             (
                 enrollment_no, full_name, email, phone,
                 password_hash, role, department, semester,
-                section, residence_type, college_id, mess_id, photo
+                section, residence_type, college_id, mess_id, photo,
+                must_change_password
             )
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """,
             (
                 enrollment_no, full_name, email, phone,
                 password_hash, "Student", department, semester,
                 section, residence_type, college_id, mess_id,
-                photo_path
+                photo_path,1
             )
         )
 

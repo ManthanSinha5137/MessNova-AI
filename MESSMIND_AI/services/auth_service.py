@@ -3,6 +3,7 @@ from core.security import hash_password, verify_password
 from datetime import datetime, timedelta
 from services.session_service import session
 from services.remember_me_service import remember_me
+from services.otp_service import otp_service
 import secrets
 import string
 
@@ -56,7 +57,7 @@ class AuthService:
         return True, "User registered successfully."
 
     # -------------------------
-    # Login
+    # Login - Password Verification + OTP
     # -------------------------
 
     def login_user(self, email, password, remember=False):
@@ -71,7 +72,8 @@ class AuthService:
                 role,
                 failed_attempts,
                 locked_until,
-                is_active
+                is_active,
+                must_change_password
             FROM users
             WHERE email=?
             """,
@@ -89,7 +91,8 @@ class AuthService:
             role,
             failed_attempts,
             locked_until,
-            is_active
+            is_active,
+            must_change_password
         ) = user
 
         if not is_active:
@@ -103,45 +106,55 @@ class AuthService:
 
                 remaining = locked_time - datetime.now()
 
-                minutes = int(remaining.total_seconds() // 60) + 1
+                minutes = int(
+                    remaining.total_seconds() // 60
+                ) + 1
 
-                return False, f"Account locked. Try again in {minutes} minute(s)."
+                return False, (
+                    f"Account locked. Try again in {minutes} minute(s)."
+                )
 
             db.execute(
                 """
                 UPDATE users
-                SET
-                    locked_until = NULL,
+                SET locked_until = NULL,
                     failed_attempts = 0
                 WHERE id = ?
                 """,
                 (user_id,)
             )
 
+            failed_attempts = 0
+
         if verify_password(password, password_hash):
 
             db.execute(
                 """
                 UPDATE users
-                SET failed_attempts=0,
-                    last_login=CURRENT_TIMESTAMP
-                WHERE id=?
+                SET failed_attempts = 0
+                WHERE id = ?
                 """,
                 (user_id,)
             )
+
+            success, message = otp_service.send_otp(
+                user_id,
+                email
+            )
+
+            if not success:
+                return False, message
 
             user_data = {
                 "id": user_id,
                 "name": name,
                 "email": email,
-                "role": role
+                "role": role,
+                "must_change_password": must_change_password,
+                "remember": remember
             }
 
-            session.create_session(user_data)
-
-            if remember:
-               remember_me.save_user(user_data)
-
+            # No authenticated session is created here.
             return True, user_data
 
         failed_attempts += 1
@@ -149,8 +162,8 @@ class AuthService:
         db.execute(
             """
             UPDATE users
-            SET failed_attempts=?
-            WHERE id=?
+            SET failed_attempts = ?
+            WHERE id = ?
             """,
             (failed_attempts, user_id)
         )
@@ -162,8 +175,7 @@ class AuthService:
             db.execute(
                 """
                 UPDATE users
-                SET
-                    failed_attempts = 0,
+                SET failed_attempts = 0,
                     locked_until = ?
                 WHERE id = ?
                 """,
@@ -173,10 +185,13 @@ class AuthService:
                 )
             )
 
-            return False, "Too many failed attempts. Account locked for 30 minutes."
+            return False, (
+                "Too many failed attempts. Account locked for 30 minutes."
+            )
 
-        return False, f"Incorrect password. Attempts left: {5 - failed_attempts}"
-
+        return False, (
+            f"Incorrect password. Attempts left: {5 - failed_attempts}"
+        )
     # -------------------------
     # Reset Student Password
     # -------------------------
@@ -226,6 +241,96 @@ class AuthService:
         except Exception as error:
             print("Password reset error:", error)
             return False, "Unable to reset password."
+    # -------------------------
+    # Verify Login OTP
+    # -------------------------
+
+    def verify_login_otp(self, user_data, entered_otp):
+
+        user_id = user_data["id"]
+
+        success, message = otp_service.verify_otp(
+            user_id,
+            entered_otp
+        )
+
+        if not success:
+            return False, message
+
+        # Recheck account status before creating session
+        user = db.fetchone(
+            """
+            SELECT is_active, must_change_password
+            FROM users
+            WHERE id = ?
+            """,
+            (user_id,)
+        )
+
+        if not user or not user[0]:
+            return False, "Account is disabled."
+
+        user_data["must_change_password"] = user[1]
+
+        db.execute(
+            """
+            UPDATE users
+            SET last_login = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (user_id,)
+        )
+
+        session.create_session(user_data)
+
+        if user_data.get("remember"):
+            remember_me.save_user(user_data)
+
+        return True, "Login successful."
+
+
+    # -------------------------
+    # Change Password
+    # -------------------------
+
+    def change_password(self, user_id, new_password):
+
+        if len(new_password) < 12:
+            return False, "Password must contain at least 12 characters."
+
+        if not any(char.isupper() for char in new_password):
+            return False, "Password must contain an uppercase letter."
+
+        if not any(char.islower() for char in new_password):
+            return False, "Password must contain a lowercase letter."
+
+        if not any(char.isdigit() for char in new_password):
+            return False, "Password must contain a number."
+
+        if not any(char in "!@#$%^&*()-_+=" for char in new_password):
+            return False, "Password must contain a special character."
+
+        try:
+            hashed_password = hash_password(new_password)
+
+            db.execute(
+                """
+                UPDATE users
+                SET password_hash = ?,
+                    must_change_password = 0,
+                    failed_attempts = 0,
+                    locked_until = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                """,
+                (hashed_password, user_id)
+            )
+
+            return True, "Password changed successfully."
+
+        except Exception as error:
+            print("Password change error:", error)
+            return False, "Unable to change password."
 
    # -------------------------
     # Check Default Super Admin

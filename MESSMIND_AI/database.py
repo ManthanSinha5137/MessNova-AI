@@ -36,6 +36,27 @@ class DatabaseManager:
         return self.cursor.fetchone()
 
     # -----------------------------
+    # Database Migration
+    # -----------------------------
+    def migrate_database(self):
+
+        columns = self.fetchall("PRAGMA table_info(users)")
+
+        column_names = [column[1] for column in columns]
+
+        if "must_change_password" not in column_names:
+
+            self.execute("""
+                ALTER TABLE users
+                ADD COLUMN must_change_password INTEGER DEFAULT 0
+            """)
+
+            print("✅ must_change_password column added successfully")
+
+        else:
+            print("✅ must_change_password column already exists")
+
+    # -----------------------------
     # Create Database Tables
     # -----------------------------
     def create_tables(self):
@@ -119,7 +140,7 @@ class DatabaseManager:
 
             photo TEXT NOT NULL,
 
-            must_change_password INTEGER DEFAULT 1,
+            must_change_password INTEGER DEFAULT 0,
 
             failed_attempts INTEGER DEFAULT 0,
 
@@ -141,6 +162,43 @@ class DatabaseManager:
 
         )
         """)
+
+        # -----------------------------
+        # Login OTP Challenges Table
+        # -----------------------------
+        self.execute("""
+        CREATE TABLE IF NOT EXISTS login_otp_challenges(
+
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+            user_id INTEGER NOT NULL,
+
+            otp_hash TEXT NOT NULL,
+
+            expires_at TIMESTAMP NOT NULL,
+
+            attempts INTEGER DEFAULT 0,
+
+            resend_count INTEGER DEFAULT 0,
+
+            last_sent_at TIMESTAMP,
+
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+            consumed_at TIMESTAMP,
+
+            FOREIGN KEY(user_id)
+                REFERENCES users(id)
+                ON DELETE CASCADE
+
+        )
+        """)
+
+        self.execute("""
+        CREATE INDEX IF NOT EXISTS idx_otp_user_id
+        ON login_otp_challenges(user_id)
+        """)
+
 
         print("✅ Database Tables Created Successfully")
 
@@ -172,3 +230,4 @@ class DatabaseManager:
 # -----------------------------
 db = DatabaseManager()
 db.create_tables()
+db.migrate_database()
