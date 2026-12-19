@@ -10,6 +10,11 @@ def show_student_directory():
 
     st.subheader("🎓 Student Directory")
 
+    if "student_deleted_message" in st.session_state:
+        st.success(
+            st.session_state.pop("student_deleted_message")
+        )
+
     students = db.fetchall("""
         SELECT
             id,
@@ -123,13 +128,21 @@ def show_student_directory():
             f"👤 {name} | {enrollment}"
         ):
 
-            # Student Photo
+                  # Student Photo
             if photo_path and Path(photo_path).is_file():
-                st.image(
-                    photo_path,
-                    caption=name,
-                    width=180
-                )
+                try:
+                    st.image(
+                        photo_path,
+                        caption=name,
+                        width=180
+                    )
+                except Exception as error:
+                    print(
+                        f"Invalid student photo for ID {student_id}: {error}"
+                    )
+                    st.warning(
+                        "Student photo is invalid or cannot be displayed."
+                    )
             else:
                 st.info("Student photo not available.")
 
@@ -206,6 +219,73 @@ def show_student_directory():
                         st.rerun()
                     else:
                         st.error(message)
+
+            # -----------------------------
+            # Delete Student
+            # -----------------------------
+            st.divider()
+            st.markdown("### 🗑️ Delete Student")
+
+            if st.button(
+                "🗑️ Delete Student",
+                key=f"delete_student_{student_id}",
+                type="secondary"
+            ):
+                st.session_state[
+                    f"confirm_delete_{student_id}"
+                ] = True
+                st.rerun()
+
+            if st.session_state.get(
+                f"confirm_delete_{student_id}", False
+            ):
+                st.warning(
+                    f"Are you sure you want to permanently "
+                    f"delete {name} ({enrollment})?"
+                )
+
+                st.error(
+                    "This action cannot be undone."
+                )
+
+                col1, col2 = st.columns(2)
+
+                with col1:
+                    if st.button(
+                        "Yes, Delete Permanently",
+                        key=f"confirm_delete_yes_{student_id}",
+                        type="primary"
+                    ):
+                        success, message = (
+                            student_service.delete_student(student_id)
+                        )
+
+                        if success:
+                            st.session_state[
+                                "student_deleted_message"
+                            ] = message
+
+                            st.session_state.pop(
+                                f"confirm_delete_{student_id}", None
+                            )
+
+                            st.session_state.pop(
+                                f"temp_password_{student_id}", None
+                            )
+
+                            st.rerun()
+                        else:
+                            st.error(message)
+
+                with col2:
+                    if st.button(
+                        "Cancel",
+                        key=f"confirm_delete_no_{student_id}"
+                    ):
+                        st.session_state.pop(
+                            f"confirm_delete_{student_id}", None
+                        )
+                        st.rerun()
 
 
             st.divider()

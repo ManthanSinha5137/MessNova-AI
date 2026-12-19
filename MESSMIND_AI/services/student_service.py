@@ -1,6 +1,8 @@
+from pathlib import Path
 
 from database import db
 from core.security import hash_password
+from config import ASSET_FOLDER
 
 
 class StudentService:
@@ -177,5 +179,81 @@ class StudentService:
             return False, "Unable to update student status."
 
 
+    # -----------------------------
+    # Delete Student
+    # -----------------------------
+    def delete_student(self, student_id):
 
+        student = db.fetchone(
+            """
+            SELECT id, full_name, photo
+            FROM users
+            WHERE id = ? AND role = 'Student'
+            """,
+            (student_id,)
+        )
+
+        if not student:
+            return False, "Student not found."
+
+        student_id, full_name, photo_path = student
+
+        try:
+            # Step 1: Delete student using a database transaction.
+            db.connection.execute("BEGIN")
+
+            cursor = db.connection.execute(
+                """
+                DELETE FROM users
+                WHERE id = ? AND role = 'Student'
+                """,
+                (student_id,)
+            )
+
+            if cursor.rowcount != 1:
+                db.connection.rollback()
+                return False, "Student could not be deleted."
+
+            db.connection.commit()
+
+        except Exception as error:
+            db.connection.rollback()
+            print("Student deletion error:", error)
+            return False, "Unable to delete student."
+
+        # Step 2: Safely clean up the student's photo.
+        try:
+            if photo_path:
+
+                photo_folder = (
+                    Path(ASSET_FOLDER) / "uploads" / "students"
+                ).resolve()
+
+                photo_file = Path(photo_path).resolve()
+
+                # Never delete files outside the student photo folder.
+                if photo_file.is_relative_to(photo_folder):
+
+                    # Preserve the photo if another record uses it.
+                    remaining = db.fetchone(
+                        """
+                        SELECT COUNT(*)
+                        FROM users
+                        WHERE photo = ?
+                        """,
+                        (photo_path,)
+                    )[0]
+
+                    if remaining == 0 and photo_file.is_file():
+                        photo_file.unlink()
+
+        except Exception as error:
+            print("Student photo cleanup warning:", error)
+
+            return True, (
+                "Student deleted successfully, but photo cleanup failed."
+            )
+
+        return True, "Student deleted successfully."
+    
 student_service = StudentService()
