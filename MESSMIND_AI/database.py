@@ -1,17 +1,17 @@
+
 import sqlite3
 from config import DATABASE_PATH
 
 
 class DatabaseManager:
+
     def __init__(self):
         self.connection = sqlite3.connect(
             DATABASE_PATH,
             check_same_thread=False
         )
 
-        # Enable Foreign Keys
         self.connection.execute("PRAGMA foreign_keys = ON")
-
         self.cursor = self.connection.cursor()
 
     # -----------------------------
@@ -41,188 +41,188 @@ class DatabaseManager:
     def migrate_database(self):
 
         columns = self.fetchall("PRAGMA table_info(users)")
-
         column_names = [column[1] for column in columns]
 
-        if "must_change_password" not in column_names:
+        # Employee ID for Manager and Coordinator
+        if "employee_id" not in column_names:
+            self.execute("""
+                ALTER TABLE users
+                ADD COLUMN employee_id TEXT
+            """)
+            print("Employee ID column added successfully")
 
+        # Ensure Employee IDs remain unique
+        self.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_users_employee_id
+            ON users(employee_id)
+        """)
+
+        # Check Enrollment Number is nullable
+        columns = self.fetchall("PRAGMA table_info(users)")
+        enrollment_column = next(
+            (column for column in columns
+             if column[1] == "enrollment_no"),
+            None
+        )
+
+        if enrollment_column is None:
+            raise RuntimeError("enrollment_no column is missing.")
+
+        if enrollment_column[3] == 1:
+            raise RuntimeError(
+                "Database migration required: enrollment_no "
+                "must be nullable. Do not create Manager accounts yet."
+            )
+
+        # Existing password migration
+        if "must_change_password" not in column_names:
             self.execute("""
                 ALTER TABLE users
                 ADD COLUMN must_change_password INTEGER DEFAULT 0
             """)
-
-            print("✅ must_change_password column added successfully")
+            print("must_change_password column added successfully")
 
         else:
-            print("✅ must_change_password column already exists")
+            print("must_change_password column already exists")
+
+        print("Database migration checks completed successfully")
 
     # -----------------------------
     # Create Database Tables
     # -----------------------------
     def create_tables(self):
 
-        # -----------------------------
         # Colleges Table
-        # -----------------------------
         self.execute("""
-        CREATE TABLE IF NOT EXISTS colleges(
-
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-            college_name TEXT UNIQUE NOT NULL,
-
-            city TEXT,
-
-            state TEXT,
-
-            email TEXT,
-
-            phone TEXT,
-
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-
-        )
+            CREATE TABLE IF NOT EXISTS colleges(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                college_name TEXT UNIQUE NOT NULL,
+                city TEXT,
+                state TEXT,
+                email TEXT,
+                phone TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
         """)
 
-        # -----------------------------
         # Messes Table
-        # -----------------------------
         self.execute("""
-        CREATE TABLE IF NOT EXISTS messes(
-
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-            college_id INTEGER NOT NULL,
-
-            mess_name TEXT NOT NULL,
-
-            capacity INTEGER DEFAULT 0,
-
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-            FOREIGN KEY(college_id)
-            REFERENCES colleges(id)
-
-        )
+            CREATE TABLE IF NOT EXISTS messes(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                college_id INTEGER NOT NULL,
+                mess_name TEXT NOT NULL,
+                capacity INTEGER DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(college_id)
+                    REFERENCES colleges(id)
+            )
         """)
 
-        # -----------------------------
         # Users Table
-        # -----------------------------
         self.execute("""
-        CREATE TABLE IF NOT EXISTS users(
+            CREATE TABLE IF NOT EXISTS users(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
 
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                enrollment_no TEXT UNIQUE,
 
-            enrollment_no TEXT UNIQUE NOT NULL,
+                employee_id TEXT UNIQUE,
 
-            full_name TEXT NOT NULL,
+                full_name TEXT NOT NULL,
 
-            email TEXT UNIQUE NOT NULL,
+                email TEXT UNIQUE NOT NULL,
 
-            phone TEXT,
+                phone TEXT,
 
-            password_hash TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
 
-            role TEXT NOT NULL,
+                role TEXT NOT NULL,
 
-            department TEXT,
+                department TEXT,
 
-            semester INTEGER,
+                semester INTEGER,
 
-            section TEXT,
+                section TEXT,
 
-            residence_type TEXT,
+                residence_type TEXT,
 
-            college_id INTEGER,
+                college_id INTEGER,
 
-            mess_id INTEGER,
+                mess_id INTEGER,
 
-            photo TEXT NOT NULL,
+                photo TEXT NOT NULL,
 
-            must_change_password INTEGER DEFAULT 0,
+                must_change_password INTEGER DEFAULT 0,
 
-            failed_attempts INTEGER DEFAULT 0,
+                failed_attempts INTEGER DEFAULT 0,
 
-            locked_until TIMESTAMP DEFAULT NULL,
+                locked_until TIMESTAMP DEFAULT NULL,
 
-            is_active INTEGER DEFAULT 1,
+                is_active INTEGER DEFAULT 1,
 
-            last_login TIMESTAMP,
+                last_login TIMESTAMP,
 
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
-            FOREIGN KEY(college_id)
-                REFERENCES colleges(id),
+                FOREIGN KEY(college_id)
+                    REFERENCES colleges(id),
 
-            FOREIGN KEY(mess_id)
-                REFERENCES messes(id)
-
-        )
+                FOREIGN KEY(mess_id)
+                    REFERENCES messes(id)
+            )
         """)
 
-        # -----------------------------
         # Login OTP Challenges Table
-        # -----------------------------
         self.execute("""
-        CREATE TABLE IF NOT EXISTS login_otp_challenges(
+            CREATE TABLE IF NOT EXISTS login_otp_challenges(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
 
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
 
-            user_id INTEGER NOT NULL,
+                otp_hash TEXT NOT NULL,
 
-            otp_hash TEXT NOT NULL,
+                expires_at TIMESTAMP NOT NULL,
 
-            expires_at TIMESTAMP NOT NULL,
+                attempts INTEGER DEFAULT 0,
 
-            attempts INTEGER DEFAULT 0,
+                resend_count INTEGER DEFAULT 0,
 
-            resend_count INTEGER DEFAULT 0,
+                last_sent_at TIMESTAMP,
 
-            last_sent_at TIMESTAMP,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                consumed_at TIMESTAMP,
 
-            consumed_at TIMESTAMP,
-
-            FOREIGN KEY(user_id)
-                REFERENCES users(id)
-                ON DELETE CASCADE
-
-        )
+                FOREIGN KEY(user_id)
+                    REFERENCES users(id)
+                    ON DELETE CASCADE
+            )
         """)
 
+        # OTP Index
         self.execute("""
-        CREATE INDEX IF NOT EXISTS idx_otp_user_id
-        ON login_otp_challenges(user_id)
+            CREATE INDEX IF NOT EXISTS idx_otp_user_id
+            ON login_otp_challenges(user_id)
         """)
 
+        print("Database tables created successfully")
 
-        print("✅ Database Tables Created Successfully")
-
-        # -----------------------------
         # Default College
-        # -----------------------------
         self.execute("""
-        INSERT OR IGNORE INTO colleges
-        (id, college_name)
-        VALUES
-        (1, 'UEM Jaipur')
+            INSERT OR IGNORE INTO colleges
+            (id, college_name)
+            VALUES (1, 'UEM Jaipur')
         """)
 
-        # -----------------------------
         # Default Mess
-        # -----------------------------
         self.execute("""
-        INSERT OR IGNORE INTO messes
-        (id, college_id, mess_name, capacity)
-        VALUES
-        (1, 1, 'Main Mess', 500)
+            INSERT OR IGNORE INTO messes
+            (id, college_id, mess_name, capacity)
+            VALUES (1, 1, 'Main Mess', 500)
         """)
 
-        print("✅ Default College & Mess Added Successfully")
+        print("Default College & Mess added successfully")
 
 
 # -----------------------------
@@ -231,3 +231,4 @@ class DatabaseManager:
 db = DatabaseManager()
 db.create_tables()
 db.migrate_database()
+

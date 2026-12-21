@@ -9,8 +9,10 @@ from database import db
 from components.cards import show_quick_actions
 from components.cards import show_recent_activity
 from components.charts import show_user_distribution
+
 from components.student_form import show_student_form
 from components.student_directory import show_student_directory
+from components.manager_form import show_manager_form
 
 
 def show_super_admin_dashboard():
@@ -18,9 +20,29 @@ def show_super_admin_dashboard():
     show_sidebar()
     show_navbar()
 
-    # Show registration success message after rerun
+    # Student creation success message
     if "student_created_message" in st.session_state:
         st.success(st.session_state.pop("student_created_message"))
+
+    # Manager creation success and credentials
+    if "manager_created_message" in st.session_state:
+
+        manager_data = st.session_state.pop("manager_created_message")
+
+        st.success("Manager account created successfully!")
+
+        st.subheader("🔐 Manager Login Credentials")
+
+        st.write("Employee ID:")
+        st.code(manager_data["employee_id"])
+
+        st.write("Temporary Password:")
+        st.code(manager_data["temporary_password"])
+
+        st.warning(
+            "Share these credentials securely with the Manager. "
+            "The Manager must change the password during first login."
+        )
 
     st.divider()
 
@@ -58,14 +80,16 @@ def show_super_admin_dashboard():
 
     # Student Directory
     show_student_directory()
+
     st.divider()
 
-    # Show Student Form only after clicking Add Student
+    # Student Registration Form
     if st.session_state.get("show_student_form", False):
-
-        st.divider()
-
         show_student_form()
+
+    # Manager Registration Form
+    if st.session_state.get("show_manager_form", False):
+        show_manager_form()
 
     st.divider()
 
