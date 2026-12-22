@@ -13,6 +13,7 @@ from components.charts import show_user_distribution
 from components.student_form import show_student_form
 from components.student_directory import show_student_directory
 from components.manager_form import show_manager_form
+from components.manager_directory import show_manager_directory
 
 
 def show_super_admin_dashboard():
@@ -82,6 +83,12 @@ def show_super_admin_dashboard():
     show_student_directory()
 
     st.divider()
+    
+     # Manager Directory
+    if "manager_status_message" in st.session_state:
+        st.success(st.session_state.pop("manager_status_message"))
+
+    show_manager_directory()
 
     # Student Registration Form
     if st.session_state.get("show_student_form", False):
