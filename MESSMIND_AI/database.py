@@ -1,5 +1,6 @@
 
 import sqlite3
+
 from config import DATABASE_PATH
 
 
@@ -57,21 +58,49 @@ class DatabaseManager:
             ON users(employee_id)
         """)
 
-        # Check Enrollment Number is nullable
+        # Refresh column information
         columns = self.fetchall("PRAGMA table_info(users)")
+        column_names = [column[1] for column in columns]
+
+        # Manager ownership for Coordinators
+        if "created_by_manager_id" not in column_names:
+            self.execute("""
+                ALTER TABLE users
+                ADD COLUMN created_by_manager_id INTEGER
+                REFERENCES users(id)
+            """)
+            print("Coordinator ownership column added successfully")
+        else:
+            print("Coordinator ownership column already exists")
+
+        # Index for Manager-wise Coordinator lookup
+        self.execute("""
+            CREATE INDEX IF NOT EXISTS idx_users_created_by_manager
+            ON users(created_by_manager_id)
+        """)
+
+        # Refresh column information again
+        columns = self.fetchall("PRAGMA table_info(users)")
+        column_names = [column[1] for column in columns]
+
+        # Check Enrollment Number is nullable
         enrollment_column = next(
-            (column for column in columns
-             if column[1] == "enrollment_no"),
+            (
+                column for column in columns
+                if column[1] == "enrollment_no"
+            ),
             None
         )
 
         if enrollment_column is None:
-            raise RuntimeError("enrollment_no column is missing.")
+            raise RuntimeError(
+                "Database migration failed: enrollment_no column is missing."
+            )
 
         if enrollment_column[3] == 1:
             raise RuntimeError(
                 "Database migration required: enrollment_no "
-                "must be nullable. Do not create Manager accounts yet."
+                "must be nullable. Do not create Manager or Coordinator accounts."
             )
 
         # Existing password migration
@@ -81,7 +110,6 @@ class DatabaseManager:
                 ADD COLUMN must_change_password INTEGER DEFAULT 0
             """)
             print("must_change_password column added successfully")
-
         else:
             print("must_change_password column already exists")
 
@@ -229,6 +257,6 @@ class DatabaseManager:
 # Initialize Database
 # -----------------------------
 db = DatabaseManager()
+
 db.create_tables()
 db.migrate_database()
-

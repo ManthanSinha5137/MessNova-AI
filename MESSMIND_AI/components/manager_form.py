@@ -63,9 +63,85 @@ def validate_manager_form(photo, full_name, email, phone):
 
 def show_manager_form():
 
-    st.subheader("👨‍💼 Add New Manager")
+    # Premium Manager Form Styling
+    st.markdown("""
+    <style>
+
+    div[data-testid="stForm"] {
+        background: #FFFFFF !important;
+        padding: 30px !important;
+        border: 1px solid #F0E5DC !important;
+        border-radius: 20px !important;
+        box-shadow: 0 8px 30px rgba(0,0,0,0.07) !important;
+    }
+
+    div[data-testid="stForm"] h3 {
+        color: #D96820 !important;
+        font-weight: 750 !important;
+    }
+
+    div[data-testid="stForm"] label {
+        color: #343434 !important;
+        font-weight: 600 !important;
+    }
+
+    div[data-testid="stForm"] input,
+    div[data-testid="stForm"] div[data-baseweb="select"] > div {
+        background: #FFFCFA !important;
+        border-radius: 9px !important;
+        border-color: #E8D9CD !important;
+    }
+
+    div[data-testid="stForm"] input:focus {
+        border-color: #E87524 !important;
+        box-shadow: 0 0 0 1px #E87524 !important;
+    }
+
+    div[data-testid="stForm"] section[data-testid="stFileUploaderDropzone"] {
+        background: #FFF7F0 !important;
+        border: 1px dashed #E87524 !important;
+        border-radius: 12px !important;
+    }
+
+    div[data-testid="stForm"] button[kind="primaryFormSubmit"] {
+        background: linear-gradient(135deg, #F28A35, #D85D19) !important;
+        color: white !important;
+        border: none !important;
+        border-radius: 10px !important;
+        font-weight: 700 !important;
+        padding: 12px !important;
+        transition: all 0.2s ease;
+    }
+
+    div[data-testid="stForm"] button[kind="primaryFormSubmit"]:hover {
+        background: #C95116 !important;
+        box-shadow: 0 5px 15px rgba(216,93,25,0.25) !important;
+    }
+
+    </style>
+    """, unsafe_allow_html=True)
+
+    # Manager Form Header
+    st.markdown("""
+    <div style="
+        background: linear-gradient(120deg, #FFF1E5, #FFFFFF);
+        padding: 22px 25px;
+        border-radius: 15px;
+        border-left: 5px solid #E87524;
+        margin-bottom: 22px;
+    ">
+        <h2 style="color:#C65B19; margin:0; font-size:26px;">
+            👨‍💼 Add New Manager
+        </h2>
+        <p style="color:#76533E; margin:7px 0 0 0; font-size:14px;">
+            Register a new manager in your MessNova AI management system.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
 
     with st.form("manager_form", clear_on_submit=False):
+
+        st.markdown("### 📋 Manager Information")
 
         photo = st.file_uploader(
             "📷 Upload Manager Photo *",
@@ -75,18 +151,33 @@ def show_manager_form():
 
         st.caption("Maximum 5 MB per file • JPG, JPEG, PNG")
 
-        full_name = st.text_input("👤 Full Name *")
+        col1, col2 = st.columns(2)
 
-        email = st.text_input("📧 Email *")
+        with col1:
 
-        phone = st.text_input(
-            "📱 Phone Number *",
-            placeholder="9876543210"
-        )
+            full_name = st.text_input(
+                "👤 Full Name *",
+                placeholder="Enter manager's full name"
+            )
+
+            email = st.text_input(
+                "📧 Email Address *",
+                placeholder="manager@example.com"
+            )
+
+        with col2:
+
+            phone = st.text_input(
+                "📱 Phone Number *",
+                placeholder="9876543210"
+            )
+
+        st.markdown("---")
 
         submitted = st.form_submit_button(
             "💾 Create Manager",
-            use_container_width=True
+            use_container_width=True,
+            type="primary"
         )
 
         if submitted:
@@ -140,6 +231,7 @@ def show_manager_form():
                     }
 
                     st.session_state["show_manager_form"] = False
+
                     st.rerun()
 
                 else:

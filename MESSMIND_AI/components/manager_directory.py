@@ -7,286 +7,488 @@ from services.manager_service import manager_service
 
 def show_manager_directory():
 
-    st.subheader("👔 Manager Directory")
+    # --------------------------------
+    # Premium Manager Directory CSS
+    # --------------------------------
+    st.markdown("""
+        <style>
+        /* Main directory heading */
+       .manager-directory-title {
+       color: #C1D2CE !important;
+       font-size: 25px;
+       font-weight: 800;
+       margin-bottom: 18px;
+}
 
-    managers = manager_service.get_all_managers()
+      /* Manager Search and Account Status Labels */
+    div[data-testid="stTextInput"] [data-testid="stWidgetLabel"] p,
+    div[data-testid="stSelectbox"] [data-testid="stWidgetLabel"] p,
+    div[data-testid="stTextInput"] label,
+    div[data-testid="stSelectbox"] label {
+    color: #C1D2CE !important;
+    -webkit-text-fill-color: #C1D2CE !important;
+    font-weight: 700 !important;
+    font-size: 14px !important;
+}
 
-    if not managers:
-        st.info("No Managers registered yet.")
-        return
+        /* Text input */
+        [data-testid="stTextInput"] input {
+            color: #263A35 !important;
+            background-color: #FFFFFF !important;
+            border: 1px solid #E5B58F !important;
+            border-radius: 8px !important;
+        }
 
-    search = st.text_input(
-        "🔍 Search Manager",
-        placeholder="Search by name, email or Employee ID",
-        key="manager_search"
-    )
+        [data-testid="stTextInput"] input::placeholder {
+            color: #89938F !important;
+            opacity: 1 !important;
+        }
 
-    selected_status = st.selectbox(
-        "Account Status",
-        ["All", "Active", "Inactive"],
-        key="manager_status_filter"
-    )
+        /* Selectbox */
+        [data-testid="stSelectbox"] div[data-baseweb="select"] > div {
+            background-color: #FFFFFF !important;
+            border: 1px solid #E5B58F !important;
+            border-radius: 8px !important;
+        }
 
-    filtered_managers = []
+        [data-testid="stSelectbox"] div[data-baseweb="select"] span {
+            color: #263A35 !important;
+        }
 
-    for manager in managers:
+        /* Manager count */
+        .manager-count {
+            color: #29433C;
+            background: #FFF4EA;
+            border-left: 5px solid #E9853F;
+            border-radius: 9px;
+            padding: 13px 16px;
+            margin: 12px 0 18px 0;
+            font-size: 14px;
+            font-weight: 650;
+        }
 
-        employee_id = manager[1] or ""
-        name = manager[2] or ""
-        email = manager[3] or ""
+        .manager-count strong {
+            color: #D96D27;
+            font-size: 16px;
+        }
 
-        search_text = (
-            name + " " + email + " " + employee_id
-        ).lower()
+        /* Expander */
+        [data-testid="stExpander"] {
+            background-color: #FFFFFF !important;
+            border: 1px solid #E9C5A8 !important;
+            border-radius: 12px !important;
+            margin-bottom: 12px !important;
+        }
 
-        if search.lower() not in search_text:
-            continue
+        [data-testid="stExpander"] summary {
+            color: #173B35 !important;
+            font-weight: 750 !important;
+        }
 
-        if selected_status == "Active" and not manager[6]:
-            continue
+        [data-testid="stExpander"] summary p {
+            color: #173B35 !important;
+            font-weight: 750 !important;
+        }
 
-        if selected_status == "Inactive" and manager[6]:
-            continue
+        [data-testid="stExpander"] details {
+            background-color: #FFFFFF !important;
+        }
 
-        filtered_managers.append(manager)
+        /* Form and detail headings */
+        [data-testid="stExpander"] h3,
+        [data-testid="stExpander"] h2 {
+            color: #C86D2C !important;
+        }
 
-    st.divider()
+        /* Buttons */
+        div.stButton > button,
+        div.stFormSubmitButton > button {
+            border-radius: 8px !important;
+            font-weight: 700 !important;
+            transition: 0.2s ease;
+        }
 
-    st.write(
-        f"Showing {len(filtered_managers)} "
-        f"of {len(managers)} Managers"
-    )
+        div.stButton > button[kind="primary"],
+        div.stFormSubmitButton > button {
+            background-color: #E9853F !important;
+            color: #FFFFFF !important;
+            border: 1px solid #E9853F !important;
+        }
 
-    if not filtered_managers:
-        st.warning("No matching Managers found.")
-        return
+        div.stButton > button[kind="primary"]:hover,
+        div.stFormSubmitButton > button:hover {
+            background-color: #D96D27 !important;
+            border-color: #D96D27 !important;
+        }
 
-    for manager in filtered_managers:
+        /* Normal secondary buttons */
+        div.stButton > button[kind="secondary"] {
+            color: #29433C !important;
+            border: 1px solid #DDA477 !important;
+            background-color: #FFF9F4 !important;
+        }
 
-        (
-            manager_id,
-            employee_id,
-            name,
-            email,
-            phone,
-            photo_path,
-            is_active,
-            created_at
-        ) = manager
+        /* General text visibility */
+        [data-testid="stExpander"] p,
+        [data-testid="stExpander"] label {
+            color: #34443E;
+        }
 
-        status = "Active" if is_active else "Inactive"
+        /* Divider */
+        [data-testid="stExpander"] hr {
+            border-color: #F0D8C5 !important;
+        }
+        </style>
+    """, unsafe_allow_html=True)
 
-        with st.expander(
-            f"👤 {name} | {employee_id} | {status}"
-        ):
+    # --------------------------------
+    # Main Directory Card
+    # --------------------------------
+    with st.container(border=True):
 
-            if photo_path and Path(photo_path).is_file():
-                try:
-                    st.image(
-                        photo_path,
-                        caption=name,
-                        width=180
-                    )
-                except Exception as error:
-                    print(
-                        f"Invalid Manager photo for ID {manager_id}: {error}"
-                    )
-                    st.warning("Manager photo cannot be displayed.")
-            else:
-                st.warning("Manager photo not available.")
+        st.markdown(
+            '<div class="manager-directory-title">'
+            '👔 Manager Directory'
+            '</div>',
+            unsafe_allow_html=True
+        )
 
-            st.write(f"**Manager ID:** {manager_id}")
-            st.write(f"**Employee ID:** {employee_id}")
-            st.write(f"**Email:** {email}")
-            st.write(f"**Phone:** {phone or 'Not provided'}")
-            st.write(f"**Account Status:** {status}")
-            st.write(f"**Created At:** {created_at or 'Not available'}")
+        managers = manager_service.get_all_managers()
 
-            # Edit Manager
-            st.divider()
-            st.markdown("### ✏️ Edit Manager Details")
+        if not managers:
+            st.info("No Managers registered yet.")
+            return
 
-            with st.form(f"edit_manager_{manager_id}"):
+        # Search and Filter
+        search = st.text_input(
+            "🔍 Search Manager",
+            placeholder="Search by name, email or Employee ID",
+            key="manager_search"
+        )
 
-                new_name = st.text_input(
-                    "Full Name",
-                    value=name or ""
-                )
+        selected_status = st.selectbox(
+            "Account Status",
+            ["All", "Active", "Inactive"],
+            key="manager_status_filter"
+        )
 
-                new_email = st.text_input(
-                    "Email",
-                    value=email or ""
-                )
+        # --------------------------------
+        # Filter Managers
+        # --------------------------------
+        filtered_managers = []
 
-                new_phone = st.text_input(
-                    "Phone Number",
-                    value=phone or ""
-                )
+        for manager in managers:
 
-                update_button = st.form_submit_button(
-                    "💾 Save Changes",
-                    use_container_width=True
-                )
+            employee_id = manager[1] or ""
+            name = manager[2] or ""
+            email = manager[3] or ""
 
-                if update_button:
+            search_text = (
+                name + " " + email + " " + employee_id
+            ).lower()
 
-                    if not new_name.strip():
-                        st.error("Manager name is required.")
+            if search.lower() not in search_text:
+                continue
 
-                    elif not new_email.strip():
-                        st.error("Manager email is required.")
+            if selected_status == "Active" and not manager[6]:
+                continue
 
-                    else:
+            if selected_status == "Inactive" and manager[6]:
+                continue
 
-                        success, message = manager_service.update_manager(
-                            manager_id=manager_id,
-                            full_name=new_name,
-                            email=new_email,
-                            phone=new_phone
-                        )
+            filtered_managers.append(manager)
 
-                        if success:
-                            st.success(message)
-                            st.rerun()
-                        else:
-                            st.error(message)
+        st.divider()
 
-            # Activate / Deactivate
-            st.divider()
-            st.markdown("### ⚙️ Account Management")
+        st.markdown(
+            f"""
+            <div class="manager-count">
+                Showing <strong>{len(filtered_managers)}</strong>
+                of <strong>{len(managers)}</strong> Managers
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
-            action_label = (
-                "Deactivate Manager"
-                if is_active
-                else "Activate Manager"
-            )
+        if not filtered_managers:
+            st.warning("No matching Managers found.")
+            return
 
-            confirm_key = f"confirm_manager_status_{manager_id}"
+        # --------------------------------
+        # Manager Profiles
+        # --------------------------------
+        for manager in filtered_managers:
 
-            if st.button(
-                action_label,
-                key=f"toggle_manager_{manager_id}",
-                type="secondary"
+            (
+                manager_id,
+                employee_id,
+                name,
+                email,
+                phone,
+                photo_path,
+                is_active,
+                created_at
+            ) = manager
+
+            status = "Active" if is_active else "Inactive"
+
+            with st.expander(
+                f"👤 {name} | {employee_id} | {status}"
             ):
-                st.session_state[confirm_key] = True
-                st.rerun()
 
-            if st.session_state.get(confirm_key, False):
+                # Manager Photo
+                if photo_path and Path(photo_path).is_file():
+                    try:
+                        st.image(
+                            photo_path,
+                            caption=name,
+                            width=180
+                        )
+                    except Exception as error:
+                        print(
+                            f"Invalid Manager photo for ID "
+                            f"{manager_id}: {error}"
+                        )
+                        st.warning(
+                            "Manager photo cannot be displayed."
+                        )
+                else:
+                    st.warning("Manager photo not available.")
 
-                new_status = 0 if is_active else 1
-
-                st.warning(
-                    f"Are you sure you want to "
-                    f"{action_label.lower()} for {name}?"
-                )
+                # Manager Information
+                st.markdown("### 👤 Manager Information")
 
                 col1, col2 = st.columns(2)
 
                 with col1:
-                    if st.button(
-                        "Confirm",
-                        key=f"confirm_status_yes_{manager_id}",
-                        type="primary"
-                    ):
-
-                        success, message = (
-                            manager_service.toggle_manager_status(
-                                manager_id,
-                                new_status
-                            )
-                        )
-
-                        if success:
-                            st.session_state.pop(confirm_key, None)
-                            st.session_state[
-                                "manager_status_message"
-                            ] = message
-                            st.rerun()
-                        else:
-                            st.error(message)
+                    st.write(f"**Manager ID:** {manager_id}")
+                    st.write(f"**Employee ID:** {employee_id}")
+                    st.write(f"**Email:** {email}")
 
                 with col2:
-                    if st.button(
-                        "Cancel",
-                        key=f"confirm_status_no_{manager_id}"
-                    ):
-                        st.session_state.pop(confirm_key, None)
-                        st.rerun()
+                    st.write(
+                        f"**Phone:** {phone or 'Not provided'}"
+                    )
+                    st.write(f"**Account Status:** {status}")
+                    st.write(
+                        f"**Created At:** "
+                        f"{created_at or 'Not available'}"
+                    )
 
-            # Reset Password
-            st.divider()
-            st.markdown("### 🔐 Reset Manager Password")
+                # --------------------------------
+                # Edit Manager
+                # --------------------------------
+                st.divider()
 
-            reset_key = f"confirm_manager_reset_{manager_id}"
-            result_key = f"manager_reset_result_{manager_id}"
+                st.markdown("### ✏️ Edit Manager Details")
 
-            if st.button(
-                "Reset Password",
-                key=f"reset_manager_{manager_id}",
-                type="secondary"
-            ):
-                st.session_state[reset_key] = True
-                st.rerun()
+                with st.form(f"edit_manager_{manager_id}"):
 
-            if st.session_state.get(reset_key, False):
+                    new_name = st.text_input(
+                        "Full Name",
+                        value=name or ""
+                    )
 
-                st.warning(
-                    f"Reset password for {name}? "
-                    "The Manager will need to change it on next login."
-                )
+                    new_email = st.text_input(
+                        "Email",
+                        value=email or ""
+                    )
 
-                col1, col2 = st.columns(2)
+                    new_phone = st.text_input(
+                        "Phone Number",
+                        value=phone or ""
+                    )
 
-                with col1:
-                    if st.button(
-                        "Confirm Reset",
-                        key=f"confirm_reset_yes_{manager_id}",
-                        type="primary"
-                    ):
+                    update_button = st.form_submit_button(
+                        "💾 Save Changes",
+                        use_container_width=True
+                    )
 
-                        success, result = (
-                            manager_service.reset_manager_password(
-                                manager_id
-                            )
-                        )
+                    if update_button:
 
-                        if success:
-                            st.session_state.pop(reset_key, None)
-                            st.session_state[result_key] = result
-                            st.rerun()
+                        if not new_name.strip():
+                            st.error("Manager name is required.")
+
+                        elif not new_email.strip():
+                            st.error("Manager email is required.")
+
                         else:
-                            st.error(result)
 
-                with col2:
-                    if st.button(
-                        "Cancel",
-                        key=f"confirm_reset_no_{manager_id}"
-                    ):
-                        st.session_state.pop(reset_key, None)
-                        st.rerun()
+                            success, message = (
+                                manager_service.update_manager(
+                                    manager_id=manager_id,
+                                    full_name=new_name,
+                                    email=new_email,
+                                    phone=new_phone
+                                )
+                            )
 
-            if result_key in st.session_state:
+                            if success:
+                                st.success(message)
+                                st.rerun()
+                            else:
+                                st.error(message)
 
-                reset_result = st.session_state[result_key]
+                # --------------------------------
+                # Account Management
+                # --------------------------------
+                st.divider()
 
-                st.success(
-                    f"Password reset successful for "
-                    f"{reset_result['manager_name']}."
+                st.markdown("### ⚙️ Account Management")
+
+                action_label = (
+                    "Deactivate Manager"
+                    if is_active
+                    else "Activate Manager"
                 )
 
-                st.warning(
-                    "Share this temporary password securely. "
-                    "It will be displayed only until you dismiss it."
-                )
-
-                st.code(
-                    reset_result["temporary_password"],
-                    language="text"
+                confirm_key = (
+                    f"confirm_manager_status_{manager_id}"
                 )
 
                 if st.button(
-                    "Dismiss Temporary Password",
-                    key=f"dismiss_reset_{manager_id}"
+                    action_label,
+                    key=f"toggle_manager_{manager_id}",
+                    type="secondary"
                 ):
-                    st.session_state.pop(result_key, None)
+                    st.session_state[confirm_key] = True
                     st.rerun()
+
+                if st.session_state.get(confirm_key, False):
+
+                    new_status = 0 if is_active else 1
+
+                    st.warning(
+                        f"Are you sure you want to "
+                        f"{action_label.lower()} for {name}?"
+                    )
+
+                    col1, col2 = st.columns(2)
+
+                    with col1:
+                        if st.button(
+                            "Confirm",
+                            key=f"confirm_status_yes_{manager_id}",
+                            type="primary"
+                        ):
+
+                            success, message = (
+                                manager_service.toggle_manager_status(
+                                    manager_id,
+                                    new_status
+                                )
+                            )
+
+                            if success:
+                                st.session_state.pop(
+                                    confirm_key, None
+                                )
+                                st.session_state[
+                                    "manager_status_message"
+                                ] = message
+                                st.rerun()
+                            else:
+                                st.error(message)
+
+                    with col2:
+                        if st.button(
+                            "Cancel",
+                            key=f"confirm_status_no_{manager_id}"
+                        ):
+                            st.session_state.pop(
+                                confirm_key, None
+                            )
+                            st.rerun()
+
+                # --------------------------------
+                # Reset Manager Password
+                # --------------------------------
+                st.divider()
+
+                st.markdown("### 🔐 Reset Manager Password")
+
+                reset_key = (
+                    f"confirm_manager_reset_{manager_id}"
+                )
+                result_key = (
+                    f"manager_reset_result_{manager_id}"
+                )
+
+                if st.button(
+                    "Reset Password",
+                    key=f"reset_manager_{manager_id}",
+                    type="secondary"
+                ):
+                    st.session_state[reset_key] = True
+                    st.rerun()
+
+                if st.session_state.get(reset_key, False):
+
+                    st.warning(
+                        f"Reset password for {name}? "
+                        "The Manager will need to change it "
+                        "on next login."
+                    )
+
+                    col1, col2 = st.columns(2)
+
+                    with col1:
+                        if st.button(
+                            "Confirm Reset",
+                            key=f"confirm_reset_yes_{manager_id}",
+                            type="primary"
+                        ):
+
+                            success, result = (
+                                manager_service.reset_manager_password(
+                                    manager_id
+                                )
+                            )
+
+                            if success:
+                                st.session_state.pop(
+                                    reset_key, None
+                                )
+                                st.session_state[result_key] = result
+                                st.rerun()
+                            else:
+                                st.error(result)
+
+                    with col2:
+                        if st.button(
+                            "Cancel",
+                            key=f"confirm_reset_no_{manager_id}"
+                        ):
+                            st.session_state.pop(
+                                reset_key, None
+                            )
+                            st.rerun()
+
+                # --------------------------------
+                # Temporary Password Result
+                # --------------------------------
+                if result_key in st.session_state:
+
+                    reset_result = st.session_state[result_key]
+
+                    st.success(
+                        f"Password reset successful for "
+                        f"{reset_result['manager_name']}."
+                    )
+
+                    st.warning(
+                        "Share this temporary password securely. "
+                        "It will be displayed only until you dismiss it."
+                    )
+
+                    st.code(
+                        reset_result["temporary_password"],
+                        language="text"
+                    )
+
+                    if st.button(
+                        "Dismiss Temporary Password",
+                        key=f"dismiss_reset_{manager_id}"
+                    ):
+                        st.session_state.pop(result_key, None)
+                        st.rerun()

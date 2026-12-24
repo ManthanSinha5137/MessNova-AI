@@ -1,5 +1,4 @@
 
-from email import message
 import re
 import uuid
 from pathlib import Path
@@ -69,7 +68,6 @@ def validate_student_form(
     if not section.strip():
         return False, "Section is required."
 
-    # Verify that the uploaded file is a genuine JPG or PNG image.
     try:
         image = Image.open(BytesIO(photo.getvalue()))
 
@@ -86,9 +84,92 @@ def validate_student_form(
 
 def show_student_form():
 
-    st.subheader("👨‍🎓 Add New Student")
+    # Premium Student Form Styling
+    st.markdown("""
+    <style>
+
+    /* Main form background */
+    div[data-testid="stForm"] {
+        background: #FFFFFF !important;
+        padding: 30px !important;
+        border: 1px solid #F0E5DC !important;
+        border-radius: 20px !important;
+        box-shadow: 0 8px 30px rgba(0,0,0,0.07) !important;
+    }
+
+    /* Form headings */
+    div[data-testid="stForm"] h3 {
+        color: #D96820 !important;
+        font-weight: 750 !important;
+    }
+
+    /* Labels */
+    div[data-testid="stForm"] label {
+        color: #343434 !important;
+        font-weight: 600 !important;
+    }
+
+    /* Input fields */
+    div[data-testid="stForm"] input,
+    div[data-testid="stForm"] div[data-baseweb="select"] > div {
+        background: #FFFCFA !important;
+        border-radius: 9px !important;
+        border-color: #E8D9CD !important;
+    }
+
+    /* Input focus */
+    div[data-testid="stForm"] input:focus {
+        border-color: #E87524 !important;
+        box-shadow: 0 0 0 1px #E87524 !important;
+    }
+
+    /* File uploader */
+    div[data-testid="stForm"] section[data-testid="stFileUploaderDropzone"] {
+        background: #FFF7F0 !important;
+        border: 1px dashed #E87524 !important;
+        border-radius: 12px !important;
+    }
+
+    /* Submit button */
+    div[data-testid="stForm"] button[kind="primaryFormSubmit"] {
+        background: linear-gradient(135deg, #F28A35, #D85D19) !important;
+        color: white !important;
+        border: none !important;
+        border-radius: 10px !important;
+        font-weight: 700 !important;
+        padding: 12px !important;
+        transition: all 0.2s ease;
+    }
+
+    div[data-testid="stForm"] button[kind="primaryFormSubmit"]:hover {
+        background: #C95116 !important;
+        box-shadow: 0 5px 15px rgba(216,93,25,0.25) !important;
+    }
+
+    </style>
+    """, unsafe_allow_html=True)
+
+    # Form Header
+    st.markdown("""
+    <div style="
+        background: linear-gradient(120deg, #FFF1E5, #FFFFFF);
+        padding: 22px 25px;
+        border-radius: 15px;
+        border-left: 5px solid #E87524;
+        margin-bottom: 22px;
+    ">
+        <h2 style="color:#C65B19; margin:0; font-size:26px;">
+            👨‍🎓 Add New Student
+        </h2>
+        <p style="color:#76533E; margin:7px 0 0 0; font-size:14px;">
+            Register a new student in your MessNova AI management system.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
 
     with st.form("student_form", clear_on_submit=False):
+
+        st.markdown("### 📋 Personal Information")
 
         photo = st.file_uploader(
             "📷 Upload Student Photo *",
@@ -103,15 +184,18 @@ def show_student_form():
         with col1:
 
             enrollment_no = st.text_input(
-                "🎓 Enrollment Number *"
+                "🎓 Enrollment Number *",
+                placeholder="Enter enrollment number"
             )
 
             full_name = st.text_input(
-                "👤 Full Name *"
+                "👤 Full Name *",
+                placeholder="Enter student's full name"
             )
 
             email = st.text_input(
-                "📧 Email *"
+                "📧 Email Address *",
+                placeholder="student@example.com"
             )
 
             phone = st.text_input(
@@ -147,7 +231,8 @@ def show_student_form():
             )
 
             section = st.text_input(
-                "🅰️ Section *"
+                "🅰️ Section *",
+                placeholder="Enter section"
             )
 
             residence_type = st.selectbox(
@@ -169,14 +254,16 @@ def show_student_form():
                 step=1
             )
 
+        st.markdown("---")
+
         submitted = st.form_submit_button(
             "💾 Create Student",
-            use_container_width=True
+            use_container_width=True,
+            type="primary"
         )
 
         if submitted:
 
-            # Step 1: Validate form data.
             is_valid, message = validate_student_form(
                 photo,
                 enrollment_no,
@@ -201,7 +288,6 @@ def show_student_form():
             if phone_digits.startswith("91") and len(phone_digits) == 12:
                 phone_digits = phone_digits[2:]
 
-            # Step 2: Prepare a unique photo filename.
             extension = "jpg" if photo.type == "image/jpeg" else "png"
 
             upload_folder = (
@@ -215,10 +301,8 @@ def show_student_form():
 
             try:
 
-                # Step 3: Save the validated photo.
                 photo_path.write_bytes(photo.getvalue())
 
-                # Step 4: Save student details in database.
                 success, message = student_service.add_student(
                     enrollment_no=enrollment_no,
                     full_name=full_name,
@@ -235,19 +319,22 @@ def show_student_form():
                 )
 
                 if success:
+
                     st.session_state["student_created_message"] = (
                         "Student is created successfully! 🎉"
                     )
+
                     st.session_state["show_student_form"] = False
+
                     st.rerun()
+
                 else:
-                    # Remove photo if database registration fails.
+
                     photo_path.unlink(missing_ok=True)
                     st.error(message)
 
             except Exception as error:
 
-                # Avoid keeping an unused photo after an error.
                 photo_path.unlink(missing_ok=True)
 
                 st.error(

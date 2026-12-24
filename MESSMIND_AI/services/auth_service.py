@@ -60,7 +60,7 @@ class AuthService:
     # Login - Password Verification + OTP
     # -------------------------
 
-    def login_user(self, email, password, remember=False):
+    def login_user(self, email, password, remember=False, selected_role=None):
 
         user = db.fetchone(
             """
@@ -80,9 +80,6 @@ class AuthService:
             (email,)
         )
 
-        if not user:
-            return False, "User not found."
-
         (
             user_id,
             name,
@@ -94,6 +91,12 @@ class AuthService:
             is_active,
             must_change_password
         ) = user
+
+        if selected_role and role != selected_role:
+         return False, (
+        f"This account is registered as {role}. "
+        f"Please select Login As: {role}."
+        )
 
         if not is_active:
             return False, "Account is disabled."
