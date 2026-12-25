@@ -4,6 +4,7 @@ from components.theme import load_theme
 from views.login_page import show_login
 from views.password_change_page import show_password_change_page
 from services.auth_service import auth
+
 from services.session_service import session
 from services.router_service import router
 

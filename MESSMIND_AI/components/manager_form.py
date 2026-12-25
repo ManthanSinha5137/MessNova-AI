@@ -61,7 +61,33 @@ def validate_manager_form(photo, full_name, email, phone):
     return True, "Validation successful."
 
 
+def get_mess_lookup():
+
+    messes = manager_service.get_available_messes()
+    mess_lookup = {}
+
+    for mess in messes:
+
+        try:
+            mess_id = mess["id"]
+            mess_name = mess["mess_name"]
+
+        except (TypeError, IndexError, KeyError):
+            mess_id = mess[0]
+            mess_name = mess[1]
+
+        mess_lookup[mess_id] = mess_name
+
+    return mess_lookup
+
+
 def show_manager_form():
+
+    mess_lookup = get_mess_lookup()
+
+    if not mess_lookup:
+        st.error("No messes are available. Please add a mess first.")
+        return
 
     # Premium Manager Form Styling
     st.markdown("""
@@ -172,6 +198,12 @@ def show_manager_form():
                 placeholder="9876543210"
             )
 
+            selected_mess_id = st.selectbox(
+                "🏢 Assign Mess *",
+                options=list(mess_lookup.keys()),
+                format_func=lambda mess_id: mess_lookup[mess_id]
+            )
+
         st.markdown("---")
 
         submitted = st.form_submit_button(
@@ -220,7 +252,8 @@ def show_manager_form():
                     full_name=full_name,
                     email=email,
                     phone=phone_digits,
-                    photo_path=str(photo_path)
+                    photo_path=str(photo_path),
+                    mess_id=selected_mess_id
                 )
 
                 if success:

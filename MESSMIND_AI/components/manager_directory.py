@@ -12,26 +12,23 @@ def show_manager_directory():
     # --------------------------------
     st.markdown("""
         <style>
-        /* Main directory heading */
-       .manager-directory-title {
-       color: #C1D2CE !important;
-       font-size: 25px;
-       font-weight: 800;
-       margin-bottom: 18px;
-}
+        .manager-directory-title {
+            color: #C1D2CE !important;
+            font-size: 25px;
+            font-weight: 800;
+            margin-bottom: 18px;
+        }
 
-      /* Manager Search and Account Status Labels */
-    div[data-testid="stTextInput"] [data-testid="stWidgetLabel"] p,
-    div[data-testid="stSelectbox"] [data-testid="stWidgetLabel"] p,
-    div[data-testid="stTextInput"] label,
-    div[data-testid="stSelectbox"] label {
-    color: #C1D2CE !important;
-    -webkit-text-fill-color: #C1D2CE !important;
-    font-weight: 700 !important;
-    font-size: 14px !important;
-}
+        div[data-testid="stTextInput"] [data-testid="stWidgetLabel"] p,
+        div[data-testid="stSelectbox"] [data-testid="stWidgetLabel"] p,
+        div[data-testid="stTextInput"] label,
+        div[data-testid="stSelectbox"] label {
+            color: #C1D2CE !important;
+            -webkit-text-fill-color: #C1D2CE !important;
+            font-weight: 700 !important;
+            font-size: 14px !important;
+        }
 
-        /* Text input */
         [data-testid="stTextInput"] input {
             color: #263A35 !important;
             background-color: #FFFFFF !important;
@@ -44,7 +41,6 @@ def show_manager_directory():
             opacity: 1 !important;
         }
 
-        /* Selectbox */
         [data-testid="stSelectbox"] div[data-baseweb="select"] > div {
             background-color: #FFFFFF !important;
             border: 1px solid #E5B58F !important;
@@ -55,7 +51,6 @@ def show_manager_directory():
             color: #263A35 !important;
         }
 
-        /* Manager count */
         .manager-count {
             color: #29433C;
             background: #FFF4EA;
@@ -72,7 +67,6 @@ def show_manager_directory():
             font-size: 16px;
         }
 
-        /* Expander */
         [data-testid="stExpander"] {
             background-color: #FFFFFF !important;
             border: 1px solid #E9C5A8 !important;
@@ -80,11 +74,7 @@ def show_manager_directory():
             margin-bottom: 12px !important;
         }
 
-        [data-testid="stExpander"] summary {
-            color: #173B35 !important;
-            font-weight: 750 !important;
-        }
-
+        [data-testid="stExpander"] summary,
         [data-testid="stExpander"] summary p {
             color: #173B35 !important;
             font-weight: 750 !important;
@@ -94,13 +84,11 @@ def show_manager_directory():
             background-color: #FFFFFF !important;
         }
 
-        /* Form and detail headings */
         [data-testid="stExpander"] h3,
         [data-testid="stExpander"] h2 {
             color: #C86D2C !important;
         }
 
-        /* Buttons */
         div.stButton > button,
         div.stFormSubmitButton > button {
             border-radius: 8px !important;
@@ -121,20 +109,17 @@ def show_manager_directory():
             border-color: #D96D27 !important;
         }
 
-        /* Normal secondary buttons */
         div.stButton > button[kind="secondary"] {
             color: #29433C !important;
             border: 1px solid #DDA477 !important;
             background-color: #FFF9F4 !important;
         }
 
-        /* General text visibility */
         [data-testid="stExpander"] p,
         [data-testid="stExpander"] label {
             color: #34443E;
         }
 
-        /* Divider */
         [data-testid="stExpander"] hr {
             border-color: #F0D8C5 !important;
         }
@@ -154,6 +139,10 @@ def show_manager_directory():
         )
 
         managers = manager_service.get_all_managers()
+
+        if "manager_update_message" in st.session_state:
+         st.success(st.session_state["manager_update_message"])
+         st.session_state.pop("manager_update_message", None)
 
         if not managers:
             st.info("No Managers registered yet.")
@@ -282,53 +271,95 @@ def show_manager_directory():
 
                 st.markdown("### ✏️ Edit Manager Details")
 
-                with st.form(f"edit_manager_{manager_id}"):
+                mess_lookup = {}
 
-                    new_name = st.text_input(
-                        "Full Name",
-                        value=name or ""
+                for mess in manager_service.get_available_messes():
+
+                    try:
+                        mess_id = mess["id"]
+                        mess_name = mess["mess_name"]
+                    except (TypeError, IndexError, KeyError):
+                        mess_id = mess[0]
+                        mess_name = mess[1]
+
+                    mess_lookup[mess_id] = mess_name
+
+                current_mess_id = (
+                    manager_service.get_manager_mess_id(manager_id)
+                )
+
+                if not mess_lookup:
+                    st.warning("No Mess options are available.")
+                elif current_mess_id not in mess_lookup:
+                    st.warning(
+                        "This Manager has no valid Mess assignment. "
+                        "Please select a Mess below."
                     )
 
-                    new_email = st.text_input(
-                        "Email",
-                        value=email or ""
+                if mess_lookup:
+
+                    mess_ids = list(mess_lookup.keys())
+
+                    default_index = (
+                        mess_ids.index(current_mess_id)
+                        if current_mess_id in mess_ids
+                        else 0
                     )
 
-                    new_phone = st.text_input(
-                        "Phone Number",
-                        value=phone or ""
-                    )
+                    with st.form(f"edit_manager_{manager_id}"):
 
-                    update_button = st.form_submit_button(
-                        "💾 Save Changes",
-                        use_container_width=True
-                    )
+                        new_name = st.text_input(
+                            "Full Name",
+                            value=name or ""
+                        )
 
-                    if update_button:
+                        new_email = st.text_input(
+                            "Email",
+                            value=email or ""
+                        )
 
-                        if not new_name.strip():
-                            st.error("Manager name is required.")
+                        new_phone = st.text_input(
+                            "Phone Number",
+                            value=phone or ""
+                        )
 
-                        elif not new_email.strip():
-                            st.error("Manager email is required.")
+                        new_mess_id = st.selectbox(
+                            "🏢 Assigned Mess",
+                            options=mess_ids,
+                            index=default_index,
+                            format_func=lambda value: mess_lookup[value]
+                        )
 
-                        else:
+                        update_button = st.form_submit_button(
+                            "💾 Save Changes",
+                            use_container_width=True
+                        )
 
-                            success, message = (
-                                manager_service.update_manager(
-                                    manager_id=manager_id,
-                                    full_name=new_name,
-                                    email=new_email,
-                                    phone=new_phone
+                        if update_button:
+
+                            if not new_name.strip():
+                                st.error("Manager name is required.")
+
+                            elif not new_email.strip():
+                                st.error("Manager email is required.")
+
+                            else:
+
+                                success, message = (
+                                    manager_service.update_manager(
+                                        manager_id=manager_id,
+                                        full_name=new_name,
+                                        email=new_email,
+                                        phone=new_phone,
+                                        mess_id=new_mess_id
+                                    )
                                 )
-                            )
 
                             if success:
-                                st.success(message)
-                                st.rerun()
+                              st.session_state["manager_update_message"] = message
+                              st.rerun()
                             else:
                                 st.error(message)
-
                 # --------------------------------
                 # Account Management
                 # --------------------------------

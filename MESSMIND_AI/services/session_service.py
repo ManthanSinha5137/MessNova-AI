@@ -13,7 +13,18 @@ class SessionManager:
             "name": user_data["name"],
             "email": user_data["email"],
             "role": user_data["role"],
-            "must_change_password": user_data.get("must_change_password", 0),
+            "must_change_password": user_data.get(
+                "must_change_password", 0
+            ),
+
+            # College and Mess details
+            "college_id": user_data.get("college_id"),
+            "mess_id": user_data.get("mess_id"),
+
+            # Manager-Coordinator relationship
+            "created_by_manager_id": user_data.get(
+                "created_by_manager_id"
+            ),
         }
 
     def get_session(self):

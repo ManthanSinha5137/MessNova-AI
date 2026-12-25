@@ -1,3 +1,5 @@
+
+
 from database import db
 from core.security import hash_password, verify_password
 from datetime import datetime, timedelta
@@ -57,10 +59,16 @@ class AuthService:
         return True, "User registered successfully."
 
     # -------------------------
-    # Login - Password Verification + OTP
+    # Login - Password + OTP
     # -------------------------
 
-    def login_user(self, email, password, remember=False, selected_role=None):
+    def login_user(
+        self,
+        email,
+        password,
+        remember=False,
+        selected_role=None
+    ):
 
         user = db.fetchone(
             """
@@ -80,6 +88,9 @@ class AuthService:
             (email,)
         )
 
+        if not user:
+            return False, "No account found with this email address."
+
         (
             user_id,
             name,
@@ -93,10 +104,10 @@ class AuthService:
         ) = user
 
         if selected_role and role != selected_role:
-         return False, (
-        f"This account is registered as {role}. "
-        f"Please select Login As: {role}."
-        )
+            return False, (
+                f"This account is registered as {role}. "
+                f"Please select Login As: {role}."
+            )
 
         if not is_active:
             return False, "Account is disabled."
@@ -157,7 +168,7 @@ class AuthService:
                 "remember": remember
             }
 
-            # No authenticated session is created here.
+            # No authenticated session before OTP verification
             return True, user_data
 
         failed_attempts += 1
@@ -195,6 +206,7 @@ class AuthService:
         return False, (
             f"Incorrect password. Attempts left: {5 - failed_attempts}"
         )
+
     # -------------------------
     # Reset Student Password
     # -------------------------
@@ -213,14 +225,21 @@ class AuthService:
         if not student:
             return False, "Student not found."
 
-        characters = string.ascii_letters + string.digits + "!@#$%"
+        characters = (
+            string.ascii_letters
+            + string.digits
+            + "!@#$%"
+        )
 
         temporary_password = (
             secrets.choice(string.ascii_uppercase)
             + secrets.choice(string.ascii_lowercase)
             + secrets.choice(string.digits)
             + secrets.choice("!@#$%")
-            + ''.join(secrets.choice(characters) for _ in range(8))
+            + ''.join(
+                secrets.choice(characters)
+                for _ in range(8)
+            )
         )
 
         hashed_password = hash_password(temporary_password)
@@ -244,6 +263,7 @@ class AuthService:
         except Exception as error:
             print("Password reset error:", error)
             return False, "Unable to reset password."
+
     # -------------------------
     # Verify Login OTP
     # -------------------------
@@ -260,20 +280,49 @@ class AuthService:
         if not success:
             return False, message
 
-        # Recheck account status before creating session
+        # Fetch latest account details after OTP verification
         user = db.fetchone(
             """
-            SELECT is_active, must_change_password
+            SELECT
+                role,
+                is_active,
+                must_change_password,
+                college_id,
+                mess_id,
+                created_by_manager_id
             FROM users
             WHERE id = ?
             """,
             (user_id,)
         )
 
-        if not user or not user[0]:
+        if not user:
+            return False, "Account no longer exists."
+
+        (
+            current_role,
+            is_active,
+            must_change_password,
+            college_id,
+            mess_id,
+            created_by_manager_id
+        ) = user
+
+        if not is_active:
             return False, "Account is disabled."
 
-        user_data["must_change_password"] = user[1]
+        # Validate that the account role has not changed
+        if current_role != user_data["role"]:
+            return False, (
+                "Account role has changed. Please login again."
+            )
+
+        # Update latest database values
+        user_data["role"] = current_role
+        user_data["must_change_password"] = must_change_password
+        user_data["college_id"] = college_id
+        user_data["mess_id"] = mess_id
+        user_data["created_by_manager_id"] = created_by_manager_id
 
         db.execute(
             """
@@ -284,13 +333,13 @@ class AuthService:
             (user_id,)
         )
 
+        # Create authenticated session
         session.create_session(user_data)
 
         if user_data.get("remember"):
             remember_me.save_user(user_data)
 
         return True, "Login successful."
-
 
     # -------------------------
     # Change Password
@@ -310,7 +359,10 @@ class AuthService:
         if not any(char.isdigit() for char in new_password):
             return False, "Password must contain a number."
 
-        if not any(char in "!@#$%^&*()-_+=" for char in new_password):
+        if not any(
+            char in "!@#$%^&*()-_+="
+            for char in new_password
+        ):
             return False, "Password must contain a special character."
 
         try:
@@ -335,7 +387,7 @@ class AuthService:
             print("Password change error:", error)
             return False, "Unable to change password."
 
-   # -------------------------
+    # -------------------------
     # Check Default Super Admin
     # -------------------------
 
